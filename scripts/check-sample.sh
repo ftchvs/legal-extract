@@ -33,10 +33,14 @@ jq -e '
 echo "JSON fixture OK: $SAMPLE_JSON"
 
 if command -v typst >/dev/null 2>&1; then
+  CASE_DIR="$OUT_DIR/case"
+  mkdir -p "$CASE_DIR/data"
+  cp "$SAMPLE_JSON" "$CASE_DIR/data/caso.json"
+  cp "$ROOT_DIR/skills/legal-extract/templates/parecer.typ" "$CASE_DIR/.parecer.typ"
   typst compile \
-    --root / \
-    --input data-path="$SAMPLE_JSON" \
-    "$ROOT_DIR/skills/legal-extract/templates/parecer.typ" \
+    --root "$CASE_DIR" \
+    --input data-path="data/caso.json" \
+    "$CASE_DIR/.parecer.typ" \
     "$OUT_PDF" >/dev/null
   echo "Typst template OK: $OUT_PDF"
 else

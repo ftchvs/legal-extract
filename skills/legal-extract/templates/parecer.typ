@@ -1,5 +1,6 @@
 // PARECER JURÍDICO — Typst Template
-// Usage: typst compile --root / --input data-path="/absolute/path/data/caso.json" parecer.typ parecer.pdf
+// Usage: copy this file into the case folder, then:
+// typst compile --root <case_dir> --input data-path="data/caso.json" <case_dir>/.parecer.typ parecer.pdf
 
 #set document(
   title: "Parecer Jurídico",
