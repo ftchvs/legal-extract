@@ -4,12 +4,13 @@ version: 1.0.0
 category: legal
 description: >
   Extract structured legal information from Brazilian legal PDFs (processo judicial).
-  Handles any area of law: previdenciario, trabalhista, civel, tributario, penal.
-  Detects sentenca, acordao, certidao de transito, calculos, oficio requisitorio,
-  alvara, embargos, procuracao, and 15+ other document types.
-  Triggers on "legal PDF", "processo", "parecer", "sentenca", "acordao",
-  "cumprimento de sentenca", "precatorio", "RPV", or Brazilian legal document analysis.
-related-skills: ocr, latex-document, pdf
+  Extraction handles any area of law: previdenciário, trabalhista, cível, tributário, penal.
+  Detects sentença, acórdão, certidão de trânsito, cálculos, ofício requisitório,
+  alvará, embargos, procuração, and 15+ other document types. The optional parecer
+  PDF is a precatório/RPV cession due-diligence template.
+  Triggers on "legal PDF", "processo", "parecer", "sentença" or "sentenca",
+  "acórdão" or "acordao", "cumprimento de sentença", "precatório", "RPV",
+  or Brazilian legal document analysis.
 ---
 
 # Legal Extract — Brazilian Legal PDF Analysis
@@ -96,7 +97,7 @@ See `references/json-schema.md` for the full specification. Core structure:
   "beneficio_previdenciario": { "nb", "dib", "dip", "rmi" },
   "linha_do_tempo": [{ "data", "evento", "pagina_pdf", "fls" }],
   "status_processual": { "fase_atual", "pendencias" },
-  "fact_check": { "iteracoes", "campos_verificados", "discrepancias", "confianca_geral" }
+  "fact_check": { "ultima_verificacao", "iteracoes", "campos_verificados", "discrepancias_encontradas", "confianca_geral" }
 }
 ```
 
@@ -163,9 +164,10 @@ Generate a self-contained HTML file with these characteristics:
 
 ---
 
-## Phase 3: Fact-Check (Ralph-Loop)
+## Phase 3: Fact-Check (8-Pass Loop)
 
-Run 8 systematic verification passes against the source PDF:
+Run 8 systematic verification passes against the source PDF. Repeat a pass
+until it finds no new discrepancies:
 
 | Pass | Section | What to Verify |
 |------|---------|----------------|
@@ -189,17 +191,28 @@ Run 8 systematic verification passes against the source PDF:
 
 ## Phase 4: Parecer Generation (Typst)
 
+The parecer template is built for precatório or RPV cession due diligence
+(cedente, cessão, ofício requisitório). For other case types, skip Phase 4 or
+say in the parecer that sections 3 and 4 do not apply.
+
 ### Template Location
-`~/.agents/skills/legal-extract/templates/parecer.typ`
+`templates/parecer.typ`, relative to this skill's directory (`{skill_dir}`).
 
 ### Compilation
+Keep Typst's file access limited to the case folder. Copy the template next to
+the case data, compile with the case folder as root, then remove the copy:
+
 ```bash
+cp "{skill_dir}/templates/parecer.typ" "{pdf_dir}/.parecer.typ"
 typst compile \
-  --root / \
-  --input data-path="{pdf_dir}/data/caso-{slug}.json" \
-  ~/.agents/skills/legal-extract/templates/parecer.typ \
-  {pdf_dir}/parecer-{slug}.pdf
+  --root "{pdf_dir}" \
+  --input data-path="data/caso-{slug}.json" \
+  "{pdf_dir}/.parecer.typ" \
+  "{pdf_dir}/parecer-{slug}.pdf"
+rm "{pdf_dir}/.parecer.typ"
 ```
+
+Never use `--root /`: the source PDFs and JSON hold sensitive case data.
 
 ### Template Structure (5 sections)
 1. **Partes e Representacao** — Autor, Cedente, Reu, honorarios

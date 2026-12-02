@@ -9,7 +9,7 @@ Complete workflow: PDF extraction → JSON → HTML dashboard → fact-check →
 
 ## Context Engineering Skills
 
-This command uses the `legal-extract` skill from `~/.agents/skills/legal-extract/`:
+This command uses the `legal-extract` skill (installed by `scripts/install.sh` to `~/.agents/skills/legal-extract/`, linked from `~/.claude/skills/legal-extract`):
 
 | Resource | Purpose |
 |----------|---------|
@@ -33,7 +33,7 @@ This command uses the `legal-extract` skill from `~/.agents/skills/legal-extract
 |----------|----------|-------------|
 | `pdf_path` | Yes | Path to the Brazilian legal PDF |
 | `--extract-only` | No | Skip parecer PDF generation (phases 1-3 only) |
-| `--no-factcheck` | No | Skip ralph-loop fact-checking (phases 1, 2, 4 only) |
+| `--no-factcheck` | No | Skip 8-pass fact-checking (phases 1, 2, 4 only) |
 | `--pages` | No | Page range to process (e.g., `1-20`, `1,5,10-30`). Default: all |
 
 ## Architecture
@@ -60,7 +60,7 @@ PHASE 2: DASHBOARD (background agent)
 │   benefício, timeline, verificação
 └── Output: {pdf_dir}/dashboard.html
 
-PHASE 3: FACT-CHECK (ralph-loop agent) [skip with --no-factcheck]
+PHASE 3: FACT-CHECK (8-pass agent) [skip with --no-factcheck]
 ├── 8 verification passes against source PDF
 │   ├── Pass 1: Dados pessoais (nome, CPF, RG, filiação)
 │   ├── Pass 2: Números de processo (consistência)
@@ -75,8 +75,8 @@ PHASE 3: FACT-CHECK (ralph-loop agent) [skip with --no-factcheck]
 └── Output: updated JSON (confiança: alta/média/baixa)
 
 PHASE 4: PARECER PDF (Typst) [skip with --extract-only]
-├── Load template: ~/.agents/skills/legal-extract/templates/parecer.typ
-├── Compile: typst compile --root / --input data-path="{pdf_dir}/data/caso-{slug}.json" parecer.typ
+├── Copy template: {skill_dir}/templates/parecer.typ → {pdf_dir}/.parecer.typ
+├── Compile: typst compile --root "{pdf_dir}" --input data-path="data/caso-{slug}.json" "{pdf_dir}/.parecer.typ"
 ├── 5 sections: Partes, Processo, Precatório, Due Diligence, Conclusão
 └── Output: {pdf_dir}/parecer-{slug}.pdf
 ```
@@ -110,21 +110,23 @@ const pageRange = pagesMatch ? pagesMatch[1] : null;
 
 ### Step 2: Read the `legal-extract` SKILL.md
 
-Load `~/.agents/skills/legal-extract/SKILL.md` for extraction methodology, then load `references/document-types.md` for document detection rules, and `references/json-schema.md` for the output schema.
+Load the `legal-extract` skill's `SKILL.md` for extraction methodology, then load `references/document-types.md` for document detection rules, and `references/json-schema.md` for the output schema.
 
 ### Step 3: Execute phases
 
 1. **Phase 0:** Search local workspace/case folder for prior analyses
 2. **Phase 1:** Read PDF pages, detect documents, build JSON per schema
 3. **Phase 2:** Spawn background agent to generate HTML dashboard from JSON
-4. **Phase 3:** If not `--no-factcheck`, spawn ralph-loop agent for 8-pass verification
+4. **Phase 3:** If not `--no-factcheck`, spawn a fact-check agent for 8-pass verification
 5. **Phase 4:** If not `--extract-only`, compile parecer PDF via Typst:
    ```bash
+   cp "{skill_dir}/templates/parecer.typ" "{pdf_dir}/.parecer.typ"
    typst compile \
-     --root / \
-     --input data-path="{pdf_dir}/data/caso-{slug}.json" \
-     ~/.agents/skills/legal-extract/templates/parecer.typ \
-     {pdf_dir}/parecer-{slug}.pdf
+     --root "{pdf_dir}" \
+     --input data-path="data/caso-{slug}.json" \
+     "{pdf_dir}/.parecer.typ" \
+     "{pdf_dir}/parecer-{slug}.pdf"
+   rm "{pdf_dir}/.parecer.typ"
    ```
 
 ### Step 4: Report results
